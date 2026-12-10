@@ -48,19 +48,19 @@ Read `manual/manual.pdf` for the full project description.
 
 **Windows**: open `C:\raylib\w64devkit\w64devkit.exe`, `cd` into your project folder, then:
 ```
-g++ paint.cpp helper.cpp -o paint_app.exe -IC:/raylib/raylib/src -LC:/raylib/raylib/src -lraylib -lopengl32 -lgdi32 -lwinmm
+g++ paint.cpp picture.cpp helper.cpp -o paint_app.exe -IC:/raylib/raylib/src -LC:/raylib/raylib/src -lraylib -lopengl32 -lgdi32 -lwinmm
 ./paint_app.exe
 ```
 
 **macOS**: open Terminal, `cd` into your project folder, then:
 ```
-g++ -std=c++17 paint.cpp helper.cpp -o paint_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
+g++ -std=c++17 paint.cpp picture.cpp helper.cpp -o paint_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
 ./paint_app
 ```
 
 **Linux**: open a terminal, `cd` into your project folder, then:
 ```
-g++ -std=c++17 paint.cpp helper.cpp -o paint_app -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+g++ -std=c++17 paint.cpp picture.cpp helper.cpp -o paint_app -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 ./paint_app
 ```
 

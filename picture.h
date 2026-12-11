@@ -1,3 +1,4 @@
+// ROLLNO:BSCS26120
 #ifndef PICTURE_H
 #define PICTURE_H
 
@@ -6,29 +7,12 @@ struct Picture {
     int W;
     int H;
 };
+bool load_bmp(Picture& img,  char* fileName);
+bool save_bmp(Picture& img, char* fileName);
+bool stretch(Picture& img, int newWidth, int newHeight);
+bool scale(Picture& img, double factor);
+bool crop(Picture& img, int startX, int startY, int newWidth, int newHeight);
+void border(Picture& img, int thickness, unsigned char red, unsigned char green, unsigned char blue);
+void frame(Picture& img, int thickness, unsigned char red, unsigned char green, unsigned char blue);
 
-// Required function names (students choose parameters)
-/*
-
-Must implement the following functions. Use your own judgement for deciding arguments and or return type
-
-stretch
-scale
-crop
-border
-frame
-mirror
-text
-shape
-rectangle
-circle
-triangle
-arc
-line
-read_number
-tint
-grey
-red
-
-*/
 #endif // PICTURE_H

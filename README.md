@@ -122,7 +122,13 @@ will lose these marks.
 ## My Project (fill this in)
 
 **How to use my program (controls):**
-
+- Hold the left mouse button to paint.
+- `T`: stretch the picture to 800 x 600.
+- `[` or `]`: scale the picture down or up.
+- `C`: crop a 200 x 150 area around the mouse position.
+- `B`: reload `input2.bmp`.
+- `V`: save the current picture as `output.bmp`.
+- `Q`: quit.
 - 
 
 **Features that work:**

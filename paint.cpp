@@ -114,8 +114,7 @@ bool save_bmp(char filename[], Picture& img) {
 }
 
 bool stretch(Picture& img, int newWidth, int newHeight) {
-    if (newWidth <= 0 || newWidth > 1000 ||
-        newHeight <= 0 || newHeight > 1000) {
+    if (newWidth <= 0 || newWidth > 1000 || newHeight <= 0 || newHeight > 1000) {
         return false;
     }
     if (img.W <= 0 || img.H <= 0) {
@@ -162,10 +161,7 @@ bool scale(Picture& img, double factor) {
 }
 
 bool crop(Picture& img, int startX, int startY, int newWidth, int newHeight) {
-    if (startX < 0 || startY < 0 ||
-        newWidth <= 0 || newWidth > 1000 ||
-        newHeight <= 0 || newHeight > 1000 ||
-        startX + newWidth > img.W || startY + newHeight > img.H) {
+    if (startX < 0 || startY < 0 || newWidth <= 0 || newWidth > 1000 || newHeight <= 0 || newHeight > 1000 || startX + newWidth > img.W || startY + newHeight > img.H) {
         return false;
     }
 
@@ -198,8 +194,7 @@ void border(Picture& img, int thickness, unsigned char red, unsigned char green,
     while (y < img.H) {
         int x = 0;
         while (x < img.W) {
-            if (x < thickness || x >= img.W - thickness ||
-                y < thickness || y >= img.H - thickness) {
+            if (x < thickness || x >= img.W - thickness ||  y < thickness || y >= img.H - thickness) {
                 img.pic[y][x][0] = red;
                 img.pic[y][x][1] = green;
                 img.pic[y][x][2] = blue;
@@ -225,8 +220,7 @@ void frame(Picture& img, int thickness, unsigned char red, unsigned char green, 
     while (y < endY) {
         int x = start;
         while (x < endX) {
-            if (x == start || x == endX - 1 ||
-                y == start || y == endY - 1) {
+            if (x == start || x == endX - 1 ||  y == start ||  y == endY - 1) {
                 img.pic[y][x][0] = red;
                 img.pic[y][x][1] = green;
                 img.pic[y][x][2] = blue;

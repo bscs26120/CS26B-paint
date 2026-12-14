@@ -5,9 +5,9 @@
 #include <iostream>
 using namespace std;
 
-Picture img; // You can load any bmp image into this Picture struct and display() will show it in a window.
+Picture img;
 
-bool load_bmp(char filename[], Picture& img) {
+bool load_bmp(Picture& img, char filename[]) {
     ifstream file(filename, ios::binary);
     if (!file) {
         return false;
@@ -34,19 +34,18 @@ bool load_bmp(char filename[], Picture& img) {
 
     int padding = (4 - (width * 3) % 4) % 4;
     int y = height - 1;
-    while ( y >= 0 )
-    {
+    while (y >= 0) {
         int x = 0;
-        while ( x < width) {
+        while (x < width) {
             unsigned char bgr[3];
             file.read((char*)bgr, 3);
 
             img.pic[y][x][0] = bgr[2];
             img.pic[y][x][1] = bgr[1];
             img.pic[y][x][2] = bgr[0];
-             x++;
+            x++;
         }
-      
+
         file.ignore(padding);
         y--;
     }
@@ -55,8 +54,7 @@ bool load_bmp(char filename[], Picture& img) {
     return true;
 }
 
-
-bool save_bmp(char filename[], Picture& img) {
+bool save_bmp(Picture& img, char filename[]) {
     ofstream file(filename, ios::binary);
     if (!file) {
         return false;
@@ -94,9 +92,9 @@ bool save_bmp(char filename[], Picture& img) {
 
     unsigned char pad[3] = {0, 0, 0};
     int y = img.H - 1;
-    while ( y >= 0 ) {
+    while (y >= 0) {
         int x = 0;
-        while ( x < img.W) {
+        while (x < img.W) {
             unsigned char bgr[3];
             bgr[0] = img.pic[y][x][2];
             bgr[1] = img.pic[y][x][1];
@@ -161,7 +159,9 @@ bool scale(Picture& img, double factor) {
 }
 
 bool crop(Picture& img, int startX, int startY, int newWidth, int newHeight) {
-    if (startX < 0 || startY < 0 || newWidth <= 0 || newWidth > 1000 || newHeight <= 0 || newHeight > 1000 || startX + newWidth > img.W || startY + newHeight > img.H) {
+    if (startX < 0 || startY < 0 || newWidth <= 0 || newWidth > 1000 ||
+        newHeight <= 0 || newHeight > 1000 ||
+        startX + newWidth > img.W || startY + newHeight > img.H) {
         return false;
     }
 
@@ -194,7 +194,8 @@ void border(Picture& img, int thickness, unsigned char red, unsigned char green,
     while (y < img.H) {
         int x = 0;
         while (x < img.W) {
-            if (x < thickness || x >= img.W - thickness ||  y < thickness || y >= img.H - thickness) {
+            if (x < thickness || x >= img.W - thickness ||
+                y < thickness || y >= img.H - thickness) {
                 img.pic[y][x][0] = red;
                 img.pic[y][x][1] = green;
                 img.pic[y][x][2] = blue;
@@ -220,7 +221,7 @@ void frame(Picture& img, int thickness, unsigned char red, unsigned char green, 
     while (y < endY) {
         int x = start;
         while (x < endX) {
-            if (x == start || x == endX - 1 ||  y == start ||  y == endY - 1) {
+            if (x == start || x == endX - 1 || y == start || y == endY - 1) {
                 img.pic[y][x][0] = red;
                 img.pic[y][x][1] = green;
                 img.pic[y][x][2] = blue;
@@ -231,9 +232,199 @@ void frame(Picture& img, int thickness, unsigned char red, unsigned char green, 
     }
 }
 
+void mirror(Picture& img) {
+    int y = 0;
+    while (y < img.H) {
+        int x = 0;
+        while (x < img.W / 2) {
+            int rightX = img.W - 1 - x;
+            int c = 0;
+            while (c < 3) {
+                unsigned char temp = img.pic[y][x][c];
+                img.pic[y][x][c] = img.pic[y][rightX][c];
+                img.pic[y][rightX][c] = temp;
+                c++;
+            }
+            x++;
+        }
+        y++;
+    }
+}
+
+void rectangle(Picture& img, int startX, int startY, int width, int height, unsigned char red, unsigned char green, unsigned char blue) {
+    if (width <= 0 || height <= 0) {
+        return;
+    }
+
+    int y = startY;
+    while (y < startY + height) {
+        int x = startX;
+        while (x < startX + width) {
+            if (x >= 0 && x < img.W && y >= 0 && y < img.H) {
+                if (x == startX || x == startX + width - 1 || y == startY || y == startY + height - 1) {
+                    img.pic[y][x][0] = red;
+                    img.pic[y][x][1] = green;
+                    img.pic[y][x][2] = blue;
+                }
+            }
+            x++;
+        }
+        y++;
+    }
+}
+
+void circle(Picture& img, int centerX, int centerY, int radius, unsigned char red, unsigned char green, unsigned char blue) {
+    if (radius <= 0) {
+        return;
+    }
+
+    int dy = -radius;
+    while (dy <= radius) {
+        int dx = -radius;
+        while (dx <= radius) {
+            int distanceSquared = dx * dx + dy * dy;
+            int radiusSquared = radius * radius;
+            if (distanceSquared >= radiusSquared - radius && distanceSquared <= radiusSquared + radius) {
+                int x = centerX + dx;
+                int y = centerY + dy;
+                if (x >= 0 && x < img.W && y >= 0 && y < img.H) {
+                    img.pic[y][x][0] = red;
+                    img.pic[y][x][1] = green;
+                    img.pic[y][x][2] = blue;
+                }
+            }
+            dx++;
+        }
+        dy++;
+    }
+}
+
+void shape(Picture& img, int shapeType, int centerX, int centerY, int size, unsigned char red, unsigned char green, unsigned char blue) {
+    if (size <= 0) {
+        return;
+    }
+
+    if (shapeType == 1) {
+        rectangle(img, centerX - size, centerY - size, size * 2, size * 2, red, green, blue);
+    } else if (shapeType == 2) {
+        circle(img, centerX, centerY, size, red, green, blue);
+    } else if (shapeType == 3) {
+        int dy = -size;
+        while (dy <= size) {
+            int dx = -size;
+            while (dx <= size) {
+                int absX = dx;
+                int absY = dy;
+                if (absX < 0) {
+                    absX = -absX;
+                }
+                if (absY < 0) {
+                    absY = -absY;
+                }
+                if (absX + absY == size) {
+                    int x = centerX + dx;
+                    int y = centerY + dy;
+                    if (x >= 0 && x < img.W && y >= 0 && y < img.H) {
+                        img.pic[y][x][0] = red;
+                        img.pic[y][x][1] = green;
+                        img.pic[y][x][2] = blue;
+                    }
+                }
+                dx++;
+            }
+            dy++;
+        }
+    }
+}
+
+void draw_char(Picture& img, char ch, int startX, int startY, int size, unsigned char red, unsigned char green, unsigned char blue) {
+    if (ch >= 'a' && ch <= 'z') {
+        ch = ch - 'a' + 'A';
+    }
+
+    int index;
+    if (ch >= 'A' && ch <= 'Z') {
+        index = ch - 'A';
+    } else if (ch >= '0' && ch <= '9') {
+        index = 26 + ch - '0';
+    } else {
+        return;
+    }
+
+    static const int font[36][7] = {
+        {14, 17, 17, 31, 17, 17, 17}, {30, 17, 17, 30, 17, 17, 30},
+        {14, 17, 16, 16, 16, 17, 14}, {30, 17, 17, 17, 17, 17, 30},
+        {31, 16, 16, 30, 16, 16, 31}, {31, 16, 16, 30, 16, 16, 16},
+        {14, 17, 16, 23, 17, 17, 14}, {17, 17, 17, 31, 17, 17, 17},
+        {14, 4, 4, 4, 4, 4, 14}, {7, 2, 2, 2, 2, 18, 12},
+        {17, 18, 20, 24, 20, 18, 17}, {16, 16, 16, 16, 16, 16, 31},
+        {17, 27, 21, 21, 17, 17, 17}, {17, 25, 21, 19, 17, 17, 17},
+        {14, 17, 17, 17, 17, 17, 14}, {30, 17, 17, 30, 16, 16, 16},
+        {14, 17, 17, 17, 21, 18, 13}, {30, 17, 17, 30, 20, 18, 17},
+        {15, 16, 16, 14, 1, 1, 30}, {31, 4, 4, 4, 4, 4, 4},
+        {17, 17, 17, 17, 17, 17, 14}, {17, 17, 17, 17, 17, 10, 4},
+        {17, 17, 17, 21, 21, 27, 17}, {17, 17, 10, 4, 10, 17, 17},
+        {17, 17, 10, 4, 4, 4, 4}, {31, 1, 2, 4, 8, 16, 31},
+        {14, 17, 19, 21, 25, 17, 14}, {4, 12, 4, 4, 4, 4, 14},
+        {14, 17, 1, 6, 8, 16, 31}, {30, 1, 1, 14, 1, 1, 30},
+        {2, 6, 10, 18, 31, 2, 2}, {31, 16, 30, 1, 1, 17, 14},
+        {14, 16, 16, 30, 17, 17, 14}, {31, 1, 2, 4, 8, 8, 8},
+        {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 1, 14}
+    };
+
+    int row = 0;
+    while (row < 7) {
+        int col = 0;
+        while (col < 5) {
+            int bitMask = 1 << (4 - col);
+            if ((font[index][row] & bitMask) != 0) {
+                int yOffset = 0;
+                while (yOffset < size) {
+                    int xOffset = 0;
+                    while (xOffset < size) {
+                        int x = startX + col * size + xOffset;
+                        int y = startY + row * size + yOffset;
+                        if (x >= 0 && x < img.W && y >= 0 && y < img.H) {
+                            img.pic[y][x][0] = red;
+                            img.pic[y][x][1] = green;
+                            img.pic[y][x][2] = blue;
+                        }
+                        xOffset++;
+                    }
+                    yOffset++;
+                }
+            }
+            col++;
+        }
+        row++;
+    }
+}
+
+void text(Picture& img, const char str[], int startX, int startY, int size, unsigned char red, unsigned char green, unsigned char blue) {
+    if (size <= 0) {
+        return;
+    }
+
+    int cursorX = startX;
+    int i = 0;
+    while (str[i] != '\0') {
+        draw_char(img, str[i], cursorX, startY, size, red, green, blue);
+        cursorX += 6 * size;
+        i++;
+    }
+}
+
+void read_coordinates(int& x, int& y) {
+    cout << "Enter X coordinate: ";
+    cin >> x;
+    cout << "Enter Y coordinate: ";
+    cin >> y;
+}
+
 int main() {
     char inputFile[] = "input2.bmp";
     char outputFile[] = "output.bmp";
+
     if (!load_bmp(img, inputFile)) {
         img.W = 400;
         img.H = 300;
@@ -249,89 +440,203 @@ int main() {
             }
             y++;
         }
+        cout << "input2.bmp was not found. A blank image was created.\n";
     }
 
-    cout << "Hold left mouse: paint | Click: print position\n";
-    cout << "T: stretch to 800x600 | [ or ]: scale down/up\n";
-    cout << "C: crop 200x150 around mouse | B: reload input2.bmp\n";
-    cout << "O: add white border | F: add red frame\n";
-    cout << "V: save output.bmp | Q: quit\n";
+    cout << "\n========== PAINT PROGRAM ==========\n";
+    cout << "R: Draw rectangle (enter position, width and height)\n";
+    cout << "1: Draw circle (enter center and radius)\n";
+    cout << "S: Draw diamond (enter center and size)\n";
+    cout << "X: Write text (enter position, text and size)\n";
+    cout << "T: Stretch image (enter new width and height)\n";
+    cout << "[ : Reduce image (enter factor between 0 and 1)\n";
+    cout << "] : Enlarge image (enter factor greater than 1)\n";
+    cout << "C: Crop image (enter center and crop width and height)\n";
+    cout << "O: Add white border\n";
+    cout << "F: Add red frame\n";
+    cout << "M: Mirror image\n";
+    cout << "B: Reload input2.bmp\n";
+    cout << "V: Save as output.bmp\n";
+    cout << "Q: Quit\n";
+    cout << "===================================\n";
 
     while (display(img, 60)) {
-        // is_key_pressed: true only ONCE per key press
         if (is_key_pressed('Q')) {
-            close_display();   // display() returns false next time, so the loop ends
+            close_display();
         }
+
+        if (is_key_pressed('R')) {
+            int startX, startY, width, height;
+
+            cout << "\nEnter rectangle position:\n";
+            read_coordinates(startX, startY);
+            cout << "\nEnter rectangle width: ";
+            cin >> width;
+            cout << "Enter rectangle height: ";
+            cin >> height;
+
+            if (width > 0 && height > 0) {
+                rectangle(img, startX, startY, width, height, 0, 255, 0);
+                cout << "Green rectangle drawn.\n";
+            } else {
+                cout << "Width and height must be positive.\n";
+            }
+        }
+
+        if (is_key_pressed('1')) {
+            int centerX, centerY, radius;
+
+            cout << "\nEnter circle center:\n";
+            read_coordinates(centerX, centerY);
+            cout << "\nEnter circle radius: ";
+            cin >> radius;
+
+            if (radius > 0) {
+                circle(img, centerX, centerY, radius, 255, 0, 255);
+                cout << "Magenta circle drawn.\n";
+            } else {
+                cout << "Radius must be positive.\n";
+            }
+        }
+
+        if (is_key_pressed('S')) {
+            int centerX, centerY, size;
+
+            cout << "\nEnter diamond center:\n";
+            read_coordinates(centerX, centerY);
+            cout << "\nEnter diamond size: ";
+            cin >> size;
+
+            if (size > 0) {
+                shape(img, 3, centerX, centerY, size, 0, 255, 255);
+                cout << "Cyan diamond drawn.\n";
+            } else {
+                cout << "Size must be positive.\n";
+            }
+        }
+
+        if (is_key_pressed('X')) {
+            int startX, startY;
+            char userText[100];
+            int textSize;
+
+            cout << "\nEnter text position:\n";
+            read_coordinates(startX, startY);
+            cout << "\nEnter your text (maximum 99 characters): ";
+            cin >> ws;
+            cin.getline(userText, 100);
+
+            cout << "Enter text size: ";
+            cin >> textSize;
+
+            if (textSize > 0) {
+                text(img, userText, startX, startY, textSize, 255, 255, 255);
+                cout << "White text drawn.\n";
+            } else {
+                cout << "Text size must be positive.\n";
+            }
+        }
+
         if (is_key_pressed('T')) {
-            stretch(img, 800, 600);
+            int newWidth, newHeight;
+
+            cout << "\nEnter new image width (maximum 1000): ";
+            cin >> newWidth;
+            cout << "Enter new image height (maximum 1000): ";
+            cin >> newHeight;
+
+            if (stretch(img, newWidth, newHeight)) {
+                cout << "Image size changed.\n";
+            } else {
+                cout << "Invalid image dimensions.\n";
+            }
         }
+
         if (is_key_pressed('[')) {
-            scale(img, 0.8);
+            double factor;
+
+            cout << "\nEnter reduction factor (greater than 0 and less than 1): ";
+            cin >> factor;
+
+            if (factor > 0.0 && factor < 1.0 && scale(img, factor)) {
+                cout << "Image reduced.\n";
+            } else {
+                cout << "Enter a factor greater than 0 and less than 1.\n";
+            }
         }
+
         if (is_key_pressed(']')) {
-            scale(img, 1.25);
+            double factor;
+
+            cout << "\nEnter enlargement factor (greater than 1): ";
+            cin >> factor;
+
+            if (factor > 1.0 && scale(img, factor)) {
+                cout << "Image enlarged.\n";
+            } else {
+                cout << "Enter a factor greater than 1.\n";
+            }
         }
+
         if (is_key_pressed('C')) {
-            Position pos = get_mouse_pos();
-            int cropWidth = 200;
-            int cropHeight = 150;
-            int startX = pos.x - cropWidth / 2;
-            int startY = pos.y - cropHeight / 2;
+            int centerX, centerY, cropWidth, cropHeight;
+
+            cout << "\nEnter crop center:\n";
+            read_coordinates(centerX, centerY);
+            cout << "\nEnter crop width: ";
+            cin >> cropWidth;
+            cout << "Enter crop height: ";
+            cin >> cropHeight;
+
+            int startX = centerX - cropWidth / 2;
+            int startY = centerY - cropHeight / 2;
+
             if (startX < 0) startX = 0;
             if (startY < 0) startY = 0;
             if (startX + cropWidth > img.W) startX = img.W - cropWidth;
             if (startY + cropHeight > img.H) startY = img.H - cropHeight;
-            if (startX >= 0 && startY >= 0) {
-                crop(img, startX, startY, cropWidth, cropHeight);
+
+            if (crop(img, startX, startY, cropWidth, cropHeight)) {
+                cout << "Image cropped.\n";
+            } else {
+                cout << "Invalid crop size.\n";
             }
         }
+
         if (is_key_pressed('O')) {
             border(img, 10, 255, 255, 255);
+            cout << "White border added.\n";
         }
+
         if (is_key_pressed('F')) {
             frame(img, 8, 255, 0, 0);
+            cout << "Red frame added.\n";
         }
+
+        if (is_key_pressed('M')) {
+            mirror(img);
+            cout << "Image mirrored.\n";
+        }
+
         if (is_key_pressed('B')) {
-            load_bmp(img, inputFile);
+            if (load_bmp(img, inputFile)) {
+                cout << "Original image loaded again.\n";
+            } else {
+                cout << "Could not load input2.bmp.\n";
+            }
         }
+
         if (is_key_pressed('V')) {
-            save_bmp(img, outputFile);
-            cout << "Saved output.bmp\n";
-        }
-
-        // is_mouse_left_pressed: true only in the one frame the button goes down
-        if (is_mouse_left_pressed()) {
-            Position pos = get_mouse_pos();
-            cout << "Clicked at " << pos.x << ", " << pos.y
-                << " after " << get_time() << " seconds\n";
-        }
-
-        // is_mouse_left_down: true in EVERY frame while the button is held
-        if (is_mouse_left_down()) {
-            Position pos = get_mouse_pos();
-
-            // 5x5 patch (25 pixels around cursor), clamped to image bounds
-            int dy = -2;
-            while (dy <= 2) {
-                int dx = -2;
-                while (dx <= 2) {
-                    int px = pos.x + dx;
-                    int py = pos.y + dy;
-                    if (px >= 0 && px < img.W && py >= 0 && py < img.H) {
-                        img.pic[py][px][0] = 255;
-                        img.pic[py][px][1] = 255;
-                        img.pic[py][px][2] = 0;
-                    }
-                    dx++;
-                }
-                dy++;
+            if (save_bmp(img, outputFile)) {
+                cout << "Image saved as output.bmp.\n";
+            } else {
+                cout << "Could not save output.bmp.\n";
             }
         }
     }
 
     return 0;
 }
-
 
 /*
 Build and run on Windows (in the w64devkit terminal that comes with the raylib installer):

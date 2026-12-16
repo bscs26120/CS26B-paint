@@ -123,7 +123,10 @@ will lose these marks.
 
 **How to use my program (controls):**
 - Hold the left mouse button to paint.
+- `R`, `1`, `S`, `3`, `L`, `A`: choose blue, red, white, or random in the terminal, then drag to draw a rectangle, circle, diamond, triangle, line, or arc.
+- `C`: drag to crop; cropping does not use a color.
 - `T`: stretch the picture to 800 x 600.
+- `X`: enter the color (`1` blue, `2` red, `3` white, `4` random), text, and size in the terminal. Then drag on the image; the text is placed where you release the mouse.
 - `[` or `]`: scale the picture down or up.
 - `C`: crop a 200 x 150 area around the mouse position.
 - `B`: reload `input2.bmp`.
@@ -133,12 +136,21 @@ will lose these marks.
 
 **Features that work:**
 
-- 
+- Load `input2.bmp`, or create a blank canvas if the file is unavailable.
+- Draw rectangles, circles, diamonds, triangles, lines, and arcs with terminal-selected colors.
+- Crop the image by dragging over the area to keep.
+- Add text with terminal prompts for color, content, and size, then choose its position by mouse drag.
+- Apply grayscale, red, tint, border, frame, and mirror effects.
+- Stretch or scale the image, reload the original, and save as `output.bmp`.
 
 **Extra features (bonus):**
 
-- 
+- Terminal text and drawing color selection, including a random-color option.
+- Image tint, grayscale, red-only, mirror, border, and frame effects.
+- Creates a blank canvas automatically when `input2.bmp` cannot be loaded.
 
 **Known problems / things that do not work:**
 
-- 
+- Text supports letters and digits only; lowercase letters display as uppercase, and punctuation is not rendered.
+- Text input supports up to 99 characters.
+- Console input for text, tint, border thickness, resizing, and scaling pauses window interaction while waiting for input.

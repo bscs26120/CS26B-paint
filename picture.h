@@ -1,3 +1,4 @@
+
 // ROLLNO:BSCS26120
 #ifndef PICTURE_H
 #define PICTURE_H
@@ -29,5 +30,16 @@ void draw_char(Picture& img, char ch, int startX, int startY, int size, unsigned
 
 void text(Picture& img, const char str[], int startX, int startY, int size, unsigned char red, unsigned char green, unsigned char blue);
 
+int read_number(const char message[]);
 
-#endif // PICTURE_H
+void line(Picture& img, int x1, int y1, int x2, int y2, unsigned char red, unsigned char green, unsigned char blue);
+
+void arc(Picture& img, int centerX, int centerY, int radius, unsigned char red, unsigned char green, unsigned char blue);
+
+void triangle(Picture& img, int topX, int topY, int size, unsigned char red, unsigned char green, unsigned char blue);
+
+void tint(Picture& img, int redAmount, int greenAmount, int blueAmount);
+void grey(Picture& img);
+void red(Picture& img);
+
+#endif

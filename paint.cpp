@@ -11,6 +11,12 @@ using namespace std;
 
 Picture img;
 
+Picture* undoStack[5] = {};
+Picture* redoStack[5] = {};
+int undoCount = 0;
+int redoCount = 0;
+int brushSize = 8;
+
 char mouseMode = '0';
 bool dragging = false;
 int firstX = -1;
@@ -93,44 +99,147 @@ bool load_bmp(Picture& img, char filename[]) {
 
     unsigned char header[54];
     file.read((char*)header, 54);
-
-    if (!file || header[0] != 'B' || header[1] != 'M' ||
-        header[28] != 24 || header[30] != 0 || header[31] != 0) {
+    if (!file || header[0] != 'B' || header[1] != 'M') {
         file.close();
         return false;
     }
 
-    int width = header[18] + header[19] * 256;
-    int height = header[22] + header[23] * 256;
+    unsigned long pixelOffset =
+        (unsigned long)header[10] |
+        ((unsigned long)header[11] << 8) |
+        ((unsigned long)header[12] << 16) |
+        ((unsigned long)header[13] << 24);
 
-    if (width <= 0 || width > 1000 || height <= 0 || height > 1000) {
+    unsigned long dibSize =
+        (unsigned long)header[14] |
+        ((unsigned long)header[15] << 8) |
+        ((unsigned long)header[16] << 16) |
+        ((unsigned long)header[17] << 24);
+
+    unsigned long rawWidth =
+        (unsigned long)header[18] |
+        ((unsigned long)header[19] << 8) |
+        ((unsigned long)header[20] << 16) |
+        ((unsigned long)header[21] << 24);
+
+    unsigned long rawHeight =
+        (unsigned long)header[22] |
+        ((unsigned long)header[23] << 8) |
+        ((unsigned long)header[24] << 16) |
+        ((unsigned long)header[25] << 24);
+
+    int width = (int)rawWidth;
+    long long signedHeight = (long long)rawHeight;
+    if (rawHeight >= 0x80000000UL) signedHeight -= 0x100000000LL;
+
+    int height = (int)signedHeight;
+    bool topDown = false;
+    if (height < 0) {
+        topDown = true;
+        height = -height;
+    }
+
+    int bitsPerPixel = header[28] + header[29] * 256;
+    unsigned long compression =
+        (unsigned long)header[30] |
+        ((unsigned long)header[31] << 8) |
+        ((unsigned long)header[32] << 16) |
+        ((unsigned long)header[33] << 24);
+
+    int planes = header[26] + header[27] * 256;
+
+    if (dibSize < 40 || width <= 0 || width > 1000 ||
+        height <= 0 || height > 1000 || planes != 1 ||
+        compression != 0 ||
+        (bitsPerPixel != 1 && bitsPerPixel != 4 && bitsPerPixel != 8 &&
+         bitsPerPixel != 16 && bitsPerPixel != 24)) {
         file.close();
         return false;
+    }
+
+    unsigned char palette[256][4] = {};
+    int paletteCount = 0;
+
+    if (bitsPerPixel == 1 || bitsPerPixel == 4 || bitsPerPixel == 8) {
+        unsigned long colorsUsed =
+            (unsigned long)header[46] |
+            ((unsigned long)header[47] << 8) |
+            ((unsigned long)header[48] << 16) |
+            ((unsigned long)header[49] << 24);
+
+        int maximumColors = 1 << bitsPerPixel;
+        paletteCount = (colorsUsed == 0) ? maximumColors : (int)colorsUsed;
+        if (paletteCount < 1 || paletteCount > maximumColors) {
+            file.close();
+            return false;
+        }
+
+        file.seekg(14 + dibSize, ios::beg);
+        file.read((char*)palette, paletteCount * 4);
+        if (!file) {
+            file.close();
+            return false;
+        }
+    }
+
+    file.seekg(pixelOffset, ios::beg);
+    if (!file) {
+        file.close();
+        return false;
+    }
+
+    int rowBytes = ((width * bitsPerPixel + 31) / 32) * 4;
+    unsigned char row[4004];
+
+    int rowNumber = 0;
+    while (rowNumber < height) {
+        file.read((char*)row, rowBytes);
+        if (!file) {
+            file.close();
+            return false;
+        }
+
+        int y = rowNumber;
+        if (!topDown) y = height - 1 - rowNumber;
+
+        int x = 0;
+        while (x < width) {
+            if (bitsPerPixel == 24) {
+                img.pic[y][x][0] = row[x * 3 + 2];
+                img.pic[y][x][1] = row[x * 3 + 1];
+                img.pic[y][x][2] = row[x * 3];
+            } else if (bitsPerPixel == 16) {
+                int pixel = row[x * 2] | (row[x * 2 + 1] << 8);
+                int blue5 = pixel & 31;
+                int green5 = (pixel >> 5) & 31;
+                int red5 = (pixel >> 10) & 31;
+                img.pic[y][x][0] = (unsigned char)(red5 * 255 / 31);
+                img.pic[y][x][1] = (unsigned char)(green5 * 255 / 31);
+                img.pic[y][x][2] = (unsigned char)(blue5 * 255 / 31);
+            } else {
+                int paletteIndex = 0;
+                if (bitsPerPixel == 8) paletteIndex = row[x];
+                else if (bitsPerPixel == 4) {
+                    if (x % 2 == 0) paletteIndex = (row[x / 2] >> 4) & 15;
+                    else paletteIndex = row[x / 2] & 15;
+                } else {
+                    paletteIndex = (row[x / 8] >> (7 - (x % 8))) & 1;
+                }
+                if (paletteIndex >= paletteCount) {
+                    file.close();
+                    return false;
+                }
+                img.pic[y][x][0] = palette[paletteIndex][2];
+                img.pic[y][x][1] = palette[paletteIndex][1];
+                img.pic[y][x][2] = palette[paletteIndex][0];
+            }
+            x++;
+        }
+        rowNumber++;
     }
 
     img.W = width;
     img.H = height;
-    int padding = (4 - (width * 3) % 4) % 4;
-    int y = height - 1;
-
-    while (y >= 0) {
-        int x = 0;
-        while (x < width) {
-            unsigned char bgr[3];
-            file.read((char*)bgr, 3);
-            if (!file) {
-                file.close();
-                return false;
-            }
-            img.pic[y][x][0] = bgr[2];
-            img.pic[y][x][1] = bgr[1];
-            img.pic[y][x][2] = bgr[0];
-            x++;
-        }
-        file.ignore(padding);
-        y--;
-    }
-
     file.close();
     return true;
 }
@@ -569,30 +678,188 @@ void red(Picture& img) {
     }
 }
 
-int main() {
-    srand((unsigned int)time(NULL));
+void push_history(Picture* stack[], int& count, Picture& source) {
+    if (count == 5) {
+        delete stack[0];
+        int i = 0;
+        while (i < 4) {
+            stack[i] = stack[i + 1];
+            i++;
+        }
+        count = 4;
+    }
 
-    char inputFile[] = "input2.bmp";
-    char outputFile[] = "output.bmp";
+    stack[count] = new Picture;
+    *stack[count] = source;
+    count++;
+}
 
-    if (!load_bmp(img, inputFile)) {
-        img.W = 400;
-        img.H = 300;
+void clear_history(Picture* stack[], int& count) {
+    while (count > 0) {
+        count--;
+        delete stack[count];
+        stack[count] = NULL;
+    }
+}
+
+void save_undo() {
+    push_history(undoStack, undoCount, img);
+    clear_history(redoStack, redoCount);
+}
+
+void undo_action() {
+    if (undoCount <= 0) {
+        cout << "Nothing to undo.\n";
+        return;
+    }
+    push_history(redoStack, redoCount, img);
+    undoCount--;
+    img = *undoStack[undoCount];
+    delete undoStack[undoCount];
+    undoStack[undoCount] = NULL;
+    cout << "Undo completed.\n";
+}
+
+void redo_action() {
+    if (redoCount <= 0) {
+        cout << "Nothing to redo.\n";
+        return;
+    }
+    push_history(undoStack, undoCount, img);
+    redoCount--;
+    img = *redoStack[redoCount];
+    delete redoStack[redoCount];
+    redoStack[redoCount] = NULL;
+    cout << "Redo completed.\n";
+}
+
+void brush_dot(Picture& picture, int centerX, int centerY, int size,
+               unsigned char redValue, unsigned char greenValue, unsigned char blueValue) {
+    int radius = size / 2;
+    if (radius < 1) radius = 1;
+    int y = -radius;
+    while (y <= radius) {
+        int x = -radius;
+        while (x <= radius) {
+            if (x * x + y * y <= radius * radius) {
+                int px = centerX + x;
+                int py = centerY + y;
+                if (px >= 0 && px < picture.W && py >= 0 && py < picture.H) {
+                    picture.pic[py][px][0] = redValue;
+                    picture.pic[py][px][1] = greenValue;
+                    picture.pic[py][px][2] = blueValue;
+                }
+            }
+            x++;
+        }
+        y++;
+    }
+}
+
+void brush_line(Picture& picture, int x1, int y1, int x2, int y2, int size,
+                unsigned char redValue, unsigned char greenValue, unsigned char blueValue) {
+    int dx = x2 - x1;
+    int dy = y2 - y1;
+    if (dx < 0) dx = -dx;
+    if (dy < 0) dy = -dy;
+    int steps = dx;
+    if (dy > steps) steps = dy;
+    if (steps == 0) {
+        brush_dot(picture, x1, y1, size, redValue, greenValue, blueValue);
+        return;
+    }
+
+    int step = 0;
+    while (step <= steps) {
+        int x = x1 + (x2 - x1) * step / steps;
+        int y = y1 + (y2 - y1) * step / steps;
+        brush_dot(picture, x, y, size, redValue, greenValue, blueValue);
+        step++;
+    }
+}
+
+bool ask_bmp_filename(char filename[], int maxLength) {
+    filename[0] = '\0';
+    cout << "Enter BMP file name or full path (example: picture.bmp): ";
+    cin >> ws;
+    cin.getline(filename, maxLength);
+    if (filename[0] == '\0') return false;
+    return true;
+}
+
+void load_picture() {
+    char filename[1024];
+    if (!ask_bmp_filename(filename, 1024)) {
+        cout << "Insert picture cancelled.\n";
+        return;
+    }
+
+    Picture newPicture;
+    if (load_bmp(newPicture, filename)) {
+        save_undo();
+
+        int copyWidth = newPicture.W;
+        int copyHeight = newPicture.H;
+        if (copyWidth > img.W) copyWidth = img.W;
+        if (copyHeight > img.H) copyHeight = img.H;
+
+        int sourceStartX = (newPicture.W - copyWidth) / 2;
+        int sourceStartY = (newPicture.H - copyHeight) / 2;
+        int destinationStartX = (img.W - copyWidth) / 2;
+        int destinationStartY = (img.H - copyHeight) / 2;
+
         int y = 0;
-        while (y < img.H) {
+        while (y < copyHeight) {
             int x = 0;
-            while (x < img.W) {
-                img.pic[y][x][0] = 30;
-                img.pic[y][x][1] = 120;
-                img.pic[y][x][2] = 220;
+            while (x < copyWidth) {
+                int c = 0;
+                while (c < 3) {
+                    img.pic[destinationStartY + y][destinationStartX + x][c] =
+                        newPicture.pic[sourceStartY + y][sourceStartX + x][c];
+                    c++;
+                }
                 x++;
             }
             y++;
         }
-        cout << "input2.bmp was not found. A blank image was created.\n";
+        cout << "BMP picture loaded in the center of the canvas.\n";
+    } else {
+        cout << "Could not open this BMP. Supported: uncompressed 1, 4, 8, 16, or 24-bit BMP up to 1000 x 1000 pixels.\n";
+    }
+}
+
+int main() {
+    srand((unsigned int)time(NULL));
+
+    char outputFile[] = "output.bmp";
+    char inputFile[] = "input2.bmp";
+
+    if (load_bmp(img, inputFile)) {
+        cout << "Loaded input2.bmp.\n";
+    } else {
+        img.W = 800;
+        img.H = 600;
+        int blankY = 0;
+        while (blankY < img.H) {
+            int blankX = 0;
+            while (blankX < img.W) {
+                img.pic[blankY][blankX][0] = 255;
+                img.pic[blankY][blankX][1] = 255;
+                img.pic[blankY][blankX][2] = 255;
+                blankX++;
+            }
+            blankY++;
+        }
+        cout << "Could not load input2.bmp; starting with a blank canvas.\n";
     }
 
     cout << "\n========== PAINT PROGRAM ==========\n";
+    cout << "B : Brush (choose color, then mouse drag)\n";
+    cout << "E : Eraser (mouse drag)\n";
+    cout << "U : Undo\n";
+    cout << "Y : Redo\n";
+    cout << "I : Import BMP picture (type file name or full path in the terminal)\n";
+    cout << "- / = : Decrease / increase brush size\n";
     cout << "R : Rectangle (choose color, then mouse drag)\n";
     cout << "1 : Circle (choose color, then mouse drag)\n";
     cout << "S : Diamond (choose color, then mouse drag)\n";
@@ -611,7 +878,6 @@ int main() {
     cout << "D : Red image\n";
     cout << "H : Add tint\n";
     cout << "N : Border thickness\n";
-    cout << "B : Reload original image\n";
     cout << "V : Save image\n";
     cout << "Q : Quit\n";
     cout << "===================================\n";
@@ -632,6 +898,7 @@ int main() {
                 if (mouse.x >= img.W) mouse.x = img.W - 1;
                 if (mouse.y < 0) mouse.y = 0;
                 if (mouse.y >= img.H) mouse.y = img.H - 1;
+                save_undo();
                 text(img, pendingText, mouse.x, mouse.y, pendingTextSize,
                      textRed, textGreen, textBlue);
                 cout << "Text placed at (" << mouse.x << ", " << mouse.y << ").\n";
@@ -645,6 +912,33 @@ int main() {
         }
 
         if (is_key_pressed('Q')) close_display();
+
+        if (is_key_pressed('U')) undo_action();
+        if (is_key_pressed('Y')) redo_action();
+        if (is_key_pressed('I')) load_picture();
+
+        if (is_key_pressed('-')) {
+            if (brushSize > 2) brushSize -= 2;
+            cout << "Brush size: " << brushSize << "\n";
+        }
+        if (is_key_pressed('=')) {
+            if (brushSize < 50) brushSize += 2;
+            cout << "Brush size: " << brushSize << "\n";
+        }
+
+        if (is_key_pressed('B')) {
+            mouseMode = 'B';
+            dragging = false;
+            if (!choose_drawing_color("brush")) mouseMode = '0';
+        }
+        if (is_key_pressed('E')) {
+            mouseMode = 'E';
+            dragging = false;
+            drawingRed = 255;
+            drawingGreen = 255;
+            drawingBlue = 255;
+            cout << "Eraser selected. Drag the mouse to erase.\n";
+        }
 
         if (is_key_pressed('R')) {
             mouseMode = 'R';
@@ -689,28 +983,46 @@ int main() {
                 firstY = mouse.y;
                 currentX = firstX;
                 currentY = firstY;
+                save_undo();
+                if (mouseMode == 'B' || mouseMode == 'E') {
+                    brush_line(img, firstX, firstY, firstX, firstY, brushSize,
+                               drawingRed, drawingGreen, drawingBlue);
+                }
                 dragging = true;
             }
         }
 
         if (dragging && is_mouse_left_down()) {
             Position mouse = get_mouse_pos();
+            int previousX = currentX;
+            int previousY = currentY;
             currentX = mouse.x;
             currentY = mouse.y;
             if (currentX < 0) currentX = 0;
             if (currentX >= img.W) currentX = img.W - 1;
             if (currentY < 0) currentY = 0;
             if (currentY >= img.H) currentY = img.H - 1;
+            if (mouseMode == 'B' || mouseMode == 'E') {
+                brush_line(img, previousX, previousY, currentX, currentY, brushSize,
+                           drawingRed, drawingGreen, drawingBlue);
+            }
         }
 
         if (dragging && !is_mouse_left_down()) {
             Position mouse = get_mouse_pos();
+            int previousX = currentX;
+            int previousY = currentY;
             currentX = mouse.x;
             currentY = mouse.y;
             if (currentX < 0) currentX = 0;
             if (currentX >= img.W) currentX = img.W - 1;
             if (currentY < 0) currentY = 0;
             if (currentY >= img.H) currentY = img.H - 1;
+
+            if (mouseMode == 'B' || mouseMode == 'E') {
+                brush_line(img, previousX, previousY, currentX, currentY, brushSize,
+                           drawingRed, drawingGreen, drawingBlue);
+            }
 
             int startX = firstX;
             int startY = firstY;
@@ -731,7 +1043,14 @@ int main() {
             int width = endX - startX + 1;
             int height = endY - startY + 1;
 
-            if (mouseMode == 'R') {
+            if (mouseMode == 'B') {
+                brush_line(img, currentX, currentY, currentX, currentY, brushSize,
+                           drawingRed, drawingGreen, drawingBlue);
+                cout << "Brush stroke completed.\n";
+            } else if (mouseMode == 'E') {
+                brush_line(img, currentX, currentY, currentX, currentY, brushSize, 255, 255, 255);
+                cout << "Erasing completed.\n";
+            } else if (mouseMode == 'R') {
                 rectangle(img, startX, startY, width, height, drawingRed, drawingGreen, drawingBlue);
                 cout << "Rectangle drawn.\n";
             } else if (mouseMode == '1') {
@@ -785,10 +1104,12 @@ int main() {
         }
 
         if (is_key_pressed('G')) {
+            save_undo();
             grey(img);
             cout << "Grey effect applied.\n";
         }
         if (is_key_pressed('D')) {
+            save_undo();
             red(img);
             cout << "Red effect applied.\n";
         }
@@ -796,39 +1117,48 @@ int main() {
             int r = read_number("Enter red amount: ");
             int g = read_number("Enter green amount: ");
             int b = read_number("Enter blue amount: ");
+            save_undo();
             tint(img, r, g, b);
             cout << "Tint applied.\n";
         }
         if (is_key_pressed('N')) {
             int thickness = read_number("Enter border thickness: ");
             if (thickness > 0) {
+                save_undo();
                 border(img, thickness, 255, 255, 255);
                 cout << "White border added.\n";
             } else cout << "Thickness must be positive.\n";
         }
         if (is_key_pressed('O')) {
+            save_undo();
             border(img, 10, 255, 255, 255);
             cout << "White border added.\n";
         }
         if (is_key_pressed('F')) {
+            save_undo();
             frame(img, 8, 255, 0, 0);
             cout << "Red frame added.\n";
         }
         if (is_key_pressed('M')) {
+            save_undo();
             mirror(img);
             cout << "Image mirrored.\n";
         }
         if (is_key_pressed('T')) {
             int newWidth = read_number("Enter new image width: ");
             int newHeight = read_number("Enter new image height: ");
-            if (stretch(img, newWidth, newHeight)) cout << "Image stretched.\n";
-            else cout << "Invalid dimensions.\n";
+            if (newWidth > 0 && newWidth <= 1000 && newHeight > 0 && newHeight <= 1000) {
+                save_undo();
+                if (stretch(img, newWidth, newHeight)) cout << "Image stretched.\n";
+                else cout << "Could not stretch image.\n";
+            } else cout << "Invalid dimensions. Enter values from 1 to 1000.\n";
         }
         if (is_key_pressed('[')) {
             double factor;
             cout << "Enter reduction factor: ";
             cin >> factor;
             if (factor > 0.0 && factor < 1.0) {
+                save_undo();
                 if (scale(img, factor)) cout << "Image reduced.\n";
                 else cout << "Could not reduce image.\n";
             } else cout << "Factor must be between 0 and 1.\n";
@@ -838,6 +1168,7 @@ int main() {
             cout << "Enter enlargement factor: ";
             cin >> factor;
             if (factor > 1.0) {
+                save_undo();
                 if (scale(img, factor)) cout << "Image enlarged.\n";
                 else cout << "Could not enlarge image.\n";
             } else cout << "Factor must be greater than 1.\n";
@@ -848,7 +1179,8 @@ int main() {
             cout << "\nChoose text color for X:\n"
                  << "1. Blue\n"
                  << "2. Red\n"
-                 << "3. White ndom\n";
+                 << "3. White\n"
+                 << "4. Random\n";
             while (!validColor) {
                 if (!read_console_integer("Enter choice (1-4): ", colorChoice)) break;
                 if (colorChoice >= 1 && colorChoice <= 4) validColor = true;
@@ -907,24 +1239,21 @@ int main() {
             textPlacementMode = true;
             cout << "In the image window, drag the mouse and release where the text should start.\n";
         }
-        if (is_key_pressed('B')) {
-            if (load_bmp(img, inputFile)) cout << "Original image loaded.\n";
-            else cout << "Could not load input2.bmp.\n";
-        }
         if (is_key_pressed('V')) {
             if (save_bmp(img, outputFile)) cout << "Image saved as output.bmp.\n";
             else cout << "Could not save image.\n";
         }
     }
 
+    clear_history(undoStack, undoCount);
+    clear_history(redoStack, redoCount);
     return 0;
 }
 
 /*
-Build and run on Windows (in the w64devkit terminal that comes with the raylib installer):
-g++ paint.cpp helper.cpp -o paint_app.exe -IC:/raylib/raylib/src -LC:/raylib/raylib/src -lraylib -lopengl32 -lgdi32 -lwinmm
-./paint_app.exe
+Build on Windows using MSYS2 UCRT64 with Raylib installed:
+g++ -std=c++17 paint.cpp -o paint_app.exe -lraylib -lopengl32 -lgdi32 -lwinmm
 
-Build and run on macOS:
-g++ -std=c++17 paint.cpp helper.cpp -o paint_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
-./paint_app
+Run:
+./paint_app.exe
+*/

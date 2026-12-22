@@ -128,20 +128,20 @@ will lose these marks.
 - `T`: stretch the picture to 800 x 600.
 - `X`: enter the color (`1` blue, `2` red, `3` white, `4` random), text, and size in the terminal. Then drag on the image; the text is placed where you release the mouse.
 - `[` or `]`: scale the picture down or up.
-- `C`: crop a 200 x 150 area around the mouse position.
-- `B`: reload `input2.bmp`.
+- `I`: import a BMP by entering its file name or full path in the terminal.
+- The program loads `input2.bmp` at startup when it is available; otherwise it creates a blank canvas.
+- `B`: choose the brush tool.
 - `V`: save the current picture as `output.bmp`.
 - `Q`: quit.
-- 
 
 **Features that work:**
 
-- Load `input2.bmp`, or create a blank canvas if the file is unavailable.
+- Load `input2.bmp` at startup, or create a blank canvas if the file is unavailable; import other BMP files with `I`.
 - Draw rectangles, circles, diamonds, triangles, lines, and arcs with terminal-selected colors.
 - Crop the image by dragging over the area to keep.
 - Add text with terminal prompts for color, content, and size, then choose its position by mouse drag.
 - Apply grayscale, red, tint, border, frame, and mirror effects.
-- Stretch or scale the image, reload the original, and save as `output.bmp`.
+- Stretch or scale the image and save as `output.bmp`.
 
 **Extra features (bonus):**
 

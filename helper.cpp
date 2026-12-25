@@ -135,6 +135,13 @@ Position get_mouse_pos() {
     return pos;
 }
 
+char get_char_pressed() {
+    if (!g_window_open) return '\0';
+    int character = GetCharPressed();
+    if (character >= 32 && character <= 126) return static_cast<char>(character);
+    return '\0';
+}
+
 bool is_mouse_left_down() {
     return g_window_open && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
 }

@@ -28,6 +28,7 @@ void close_display();
 // ---------------------------------------------------------------------------
 
 Position get_mouse_pos();          // mouse position in picture coordinates
+char get_char_pressed();           // next printable character typed this frame
 
 bool is_mouse_left_down();         // true in every frame while the button is held
 bool is_mouse_right_down();
